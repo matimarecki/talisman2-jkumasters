@@ -260,7 +260,7 @@ def to_gnn(g: dict, include_bad: bool = True, highlight=None) -> dict:
     if highlight is not None:
         idx = np.atleast_1d(np.asarray(highlight, dtype=np.int64))
         if idx.size and (idx.min() < 0 or idx.max() >= N):
-            raise IndexError(f"highlight node out of range 0..{N - 1}")
+            raise IndexError(f"highlight node out of range 0..{N - 1}, for index size,max,min: {idx.size}, {idx.min()}, {idx.max()}")
         hl[idx] = True
 
     x = np.zeros((N, len(NODE_TYPES) + 2), dtype=np.float32)
@@ -304,10 +304,11 @@ def load_dir_gnn(directory, **kw) -> list[dict]:
 
 
 if __name__ == "__main__":
-    directory = sys.argv[1] if len(sys.argv) > 1 else "."
+    directory = sys.argv[1] if len(sys.argv) > 1 else "../examples"
     graphs = load_dir(directory)
     for g in graphs:
         h = g["header"]
         print(f"{g['file']}: inputs={h['I']} latches={h['L']} "
               f"outputs={h['O']} ands={h['A']}")
+        print(Path(g["file"]).stem)
     print(f"{len(graphs)} graph(s) loaded")

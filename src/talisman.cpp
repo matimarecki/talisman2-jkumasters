@@ -247,6 +247,8 @@ main(int argc, char** argv) {
   SignalGuard sg;
   parse_aig(input_file);
 
+  talisman::set_subcircuit_dump(input_file);
+
   init_gates(mult_spec ? NN * NN / 4 : 0);
   print_hline();
 

@@ -3,5 +3,7 @@
 .venv/
 venv/
 
-
+subcircuits/*
+!subcircuits/.gitkeep
 !pycode/models/.gitkeep
+build

@@ -8,12 +8,15 @@ One graph per step, no batching.
 import random
 import sys
 import time
+from pathlib import Path
+
 import numpy as np
 import torch
 import torch.nn as nn
 
 from aig_loader import load_dir, load_file, to_gnn
 from loguru import logger
+from subcirc_loader import get_subcircuit_by_node
 
 
 def select_subgraph(g: dict, node: int) -> set[int]:
@@ -32,11 +35,14 @@ def select_subgraph(g: dict, node: int) -> set[int]:
     return seen - {0}
 
 
-def example(g: dict, node: int) -> dict:
+def example(g: dict, node: int, subcirc_ids: list[int]) -> dict:
     """GNN input tensors for graph g with `node` highlighted, plus labels."""
     d = to_gnn(g, highlight=node)
     y = torch.zeros(d["num_nodes"])
-    y[list(select_subgraph(g, node))] = 1.0
+    if len(subcirc_ids) >= 0:
+        y[list(subcirc_ids)] = 1.0
+    else:
+        y[list(select_subgraph(g, node))] = 1.0 # if subcircuit ids are empty for some reason, drop this
     return {"x": torch.from_numpy(d["x"]), "edge_index": torch.from_numpy(d["edge_index"]),
             "edge_attr": torch.from_numpy(d["edge_attr"]), "highlight": node, "y": y}
 
@@ -72,15 +78,20 @@ class Selector(nn.Module):
 def make_examples(graphs, per_graph=8):
     out = []
     for g in graphs:
-        nodes = [v for v, t in enumerate(to_gnn(g)["node_type"]) if t not in (0, 1)]  # not const/input
-        out += [example(g, v) for v in random.sample(nodes, min(per_graph, len(nodes)))]
+        subcircs = get_subcircuit_by_node(Path(g["file"]).stem)
+        out += [example(g, key, val) for key, val in subcircs.items()]
+        # swap into actual instead of artificial subcircuits
+        # nodes = [v for v, t in enumerate(to_gnn(g)["node_type"]) if t not in (0, 1)]  # not const/input
+        # out += [example(g, v) for v in random.sample(nodes, min(per_graph, len(nodes)))]
     return out
 
 
 def train(graphs, epochs=20, model: Selector=Selector()):
     random.shuffle(graphs)
     k = max(1, len(graphs) // 10)
-    train_set, test_set = make_examples(graphs[k:]), make_examples(graphs[:k])
+    full_set = make_examples(graphs)
+    # train_set, test_set = make_examples(graphs[k:]), make_examples(graphs[:k])
+    train_set, test_set = full_set[k:], full_set[:k]
     opt = torch.optim.Adam(model.parameters(), lr=1e-3)
     lossf = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(3.0))  # selected nodes are the minority
     for epoch in range(1, epochs + 1):

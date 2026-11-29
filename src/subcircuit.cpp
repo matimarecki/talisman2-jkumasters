@@ -634,6 +634,7 @@ get_subcircuit(Gate* root, unsigned size, bool new_leading) {
 // The subcircuit consists of nodes (gates) and their input gates.
 // Extracts a subcircuit of a given size from a root gate.
 // The subcircuit consists of nodes (gates) and their input gates.
+/*
 Subcircuit
 get_subcircuit(Gate* root, unsigned size, bool new_leading) {
   Subcircuit result;
@@ -678,7 +679,7 @@ get_subcircuit(Gate* root, unsigned size, bool new_leading) {
       root->get_cone_id());
 
   return extract_subcircuit_by_depth(root, size);
-}
+}*/
 /*------------------------------------------------------------------------*/
 
 /*------------------------------------------------------------------------*/
