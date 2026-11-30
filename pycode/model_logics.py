@@ -124,13 +124,13 @@ def make_examples(graphs, per_graph=8):
     return out
 
 
-def train(graphs, epochs=20, model: Selector=Selector()):
+def train(graphs, epochs=20, model: Selector=Selector(), lr=1e-3):
     random.shuffle(graphs)
     k = max(1, len(graphs) // 10)
     full_set = make_examples(graphs)
     # train_set, test_set = make_examples(graphs[k:]), make_examples(graphs[:k])
     train_set, test_set = full_set[k:], full_set[:k]
-    opt = torch.optim.Adam(model.parameters(), lr=1e-3)
+    opt = torch.optim.Adam(model.parameters(), lr=lr)
     lossf = nn.BCEWithLogitsLoss(pos_weight=torch.tensor(3.0))  # selected nodes are the minority
     for epoch in range(1, epochs + 1):
         st = time.perf_counter()
@@ -157,16 +157,16 @@ if __name__ == "__main__":
     # model = train(load_dir("../examples"),epochs=5)
     graphlist = load_dir("../examples")
     model = Selector(in_dim=7, h=32, layers=3)
-    train(graphs=graphlist, epochs=5, model=model)
+    train(graphs=graphlist, epochs=10, model=model)
 
     # predict(model, load_file("../examples/abc4.aig"), 2)
-    torch.save(model.state_dict(), "models/aig_gnn_advanced_5epochs.pt")
+    torch.save(model.state_dict(), "models/aig_gnn_good_10epochs.pt")
     # predict(model, load_file("../examples/abc4.aig"), 15)
 
     train(graphs=graphlist, epochs=10, model=model)
 
 
-    torch.save(model.state_dict(), "models/aig_gnn_advanced_15epochs.pt")
+    torch.save(model.state_dict(), "models/aig_gnn_good_20epochs.pt")
     # predict(model, load_file("../examples/abc4.aig"), 2)
     # if len(sys.argv) == 4:
     #     predict(model, load_file(sys.argv[2]), int(sys.argv[3]))
