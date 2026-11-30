@@ -34,17 +34,54 @@ def select_subgraph(g: dict, node: int) -> set[int]:
                 seen.add(u); stack.append(u)
     return seen - {0}
 
+def to_node_ids(g: dict, lits: list[int], and_only: bool = False,
+                skip_extra: bool = True) -> list[int]:
+    """TalisMan ids (AIGER literals, 2*v) -> to_gnn node indices (v).
+    Gates TalisMan added itself (v > M, e.g. the t* partial products of
+    -mult-spec) are not in the AIG; they are dropped if skip_extra."""
+    M = g["header"]["M"]
+    and_vars = {lhs >> 1 for lhs, _, _ in g["ands"]}
+    out = []
+    for lit in lits:
+        v = lit >> 1
+        if v > M:
+            if skip_extra:
+                continue
+            raise ValueError(f"literal {lit} out of range for M={M} in {g['file']}")
+        if and_only and v not in and_vars:
+            raise ValueError(f"literal {lit} is not an AND gate in {g['file']}")
+        out.append(v)
+    return out
+
 
 def example(g: dict, node: int, subcirc_ids: list[int]) -> dict:
-    """GNN input tensors for graph g with `node` highlighted, plus labels."""
-    d = to_gnn(g, highlight=node)
+    """GNN input tensors for graph g with `node` highlighted, plus labels.
+    `node` and `subcirc_ids` are TalisMan ids as stored in the JSON."""
+
+    # logger.info(f"Max literal {max(node, max(subcirc_ids))}")
+    # logger.info(f"Subcircuit ids: {subcirc_ids}")
+    # logger.info(f"Root: {node}")
+    h = to_node_ids(g, [node], and_only=True)[0]
+    ids = to_node_ids(g, subcirc_ids)
+    d = to_gnn(g, highlight=h)
     y = torch.zeros(d["num_nodes"])
-    if len(subcirc_ids) >= 0:
-        y[list(subcirc_ids)] = 1.0
+    if ids:
+        y[ids] = 1.0
     else:
-        y[list(select_subgraph(g, node))] = 1.0 # if subcircuit ids are empty for some reason, drop this
+        y[list(select_subgraph(g, h))] = 1.0
     return {"x": torch.from_numpy(d["x"]), "edge_index": torch.from_numpy(d["edge_index"]),
-            "edge_attr": torch.from_numpy(d["edge_attr"]), "highlight": node, "y": y}
+            "edge_attr": torch.from_numpy(d["edge_attr"]), "highlight": h, "y": y}
+# def example(g: dict, node: int, subcirc_ids: list[int]) -> dict:
+#     """GNN input tensors for graph g with `node` highlighted, plus labels."""
+#     h = ...?
+#     d = to_gnn(g, highlight=node)
+#     y = torch.zeros(d["num_nodes"])
+#     if len(subcirc_ids) >= 0:
+#         y[list(subcirc_ids)] = 1.0
+#     else:
+#         y[list(select_subgraph(g, node))] = 1.0 # if subcircuit ids are empty for some reason, drop this
+#     return {"x": torch.from_numpy(d["x"]), "edge_index": torch.from_numpy(d["edge_index"]),
+#             "edge_attr": torch.from_numpy(d["edge_attr"]), "highlight": node, "y": y}
 
 
 class Layer(nn.Module):
@@ -78,6 +115,7 @@ class Selector(nn.Module):
 def make_examples(graphs, per_graph=8):
     out = []
     for g in graphs:
+        logger.info(f"Processing graph {Path(g["file"]).stem}")
         subcircs = get_subcircuit_by_node(Path(g["file"]).stem)
         out += [example(g, key, val) for key, val in subcircs.items()]
         # swap into actual instead of artificial subcircuits
@@ -122,13 +160,13 @@ if __name__ == "__main__":
     train(graphs=graphlist, epochs=5, model=model)
 
     # predict(model, load_file("../examples/abc4.aig"), 2)
-    torch.save(model.state_dict(), "models/aig_gnn_basics_5epochs.pt")
-    predict(model, load_file("../examples/abc4.aig"), 15)
+    torch.save(model.state_dict(), "models/aig_gnn_advanced_5epochs.pt")
+    # predict(model, load_file("../examples/abc4.aig"), 15)
 
     train(graphs=graphlist, epochs=10, model=model)
 
 
-    torch.save(model.state_dict(), "models/aig_gnn_basics_15epochs.pt")
-    predict(model, load_file("../examples/abc4.aig"), 2)
+    torch.save(model.state_dict(), "models/aig_gnn_advanced_15epochs.pt")
+    # predict(model, load_file("../examples/abc4.aig"), 2)
     # if len(sys.argv) == 4:
     #     predict(model, load_file(sys.argv[2]), int(sys.argv[3]))

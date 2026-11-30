@@ -280,6 +280,36 @@ def to_gnn(g: dict, include_bad: bool = True, highlight=None) -> dict:
     }
 
 
+def subcircuit_highlight(g, sc, parts=("root",)):
+    """Node indices for to_gnn(highlight=...) from a TalisMan subcircuit dump.
+
+    sc: path to a root_<var>.json file, or the already-loaded dict.
+    parts: any of "root", "nodes", "inputs".
+    TalisMan stores AIGER *literals* (2*v), to_gnn indexes by *variable* v.
+    """
+    import json
+    if not isinstance(sc, dict):
+        sc = json.loads(Path(sc).read_text())
+    if sc.get("circuit") not in (None, Path(g["file"]).stem):
+        raise ValueError(f"subcircuit is from {sc['circuit']}, graph is {g['file']}")
+
+    M = g["header"]["M"]
+    and_vars = {lhs >> 1 for lhs, _, _ in g["ands"]}
+    idx = set()
+    for part in parts:
+        gates = [sc["root"]] if part == "root" else sc[part]
+        for gate in gates:
+            v = gate["var"] >> 1
+            if v > M:
+                raise ValueError(f"var {gate['var']} out of range for M={M}")
+            # root and internal nodes must be AND gates in the file; if not,
+            # TalisMan's numbering differs from the AIGER file's
+            if part != "inputs" and v not in and_vars:
+                raise ValueError(f"{gate.get('name')} (lit {gate['var']}) is "
+                                 f"not an AND gate in {g['file']}")
+            idx.add(v)
+    return sorted(idx)
+
 def to_pyg(g: dict, **kw):
     """Same as to_gnn, wrapped as a torch_geometric.data.Data object."""
     import torch
